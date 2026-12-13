@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: lure
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: ROTATE_MS
+        value: "21600000"
+      - key: ALERT_WEBHOOK_URL
+        sync: false

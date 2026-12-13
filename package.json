@@ -1,0 +1,17 @@
+{
+  "name": "lure",
+  "version": "0.1.0",
+  "description": "Adaptive decoy layer — a tripwire for AI agents probing protected code.",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server/index.js",
+    "seed": "node scripts/seed-canaries.js",
+    "simulate": "node scripts/simulate-probes.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "license": "MIT"
+}

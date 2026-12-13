@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy to .env (as env vars) or set these in your host dashboard.",
+  "PORT": 3000,
+  "ROTATE_MS": 21600000,
+  "ALERT_WEBHOOK_URL": "",
+  "LURE_DATA": "./data.json"
+}
