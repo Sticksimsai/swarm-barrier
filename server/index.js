@@ -29,11 +29,34 @@ app.post('/webhook/canary', async (req, res) => {
   res.json({ ok: true, ring: probe.ringName, tier: probe.tier });
 });
 
+// --- Public demo canary ---------------------------------------------------
+// Anyone can hit this; it registers a real probe that appears in the live feed.
+// Proves the whole pipeline is live without exposing a protective bait.
+app.get('/canary/demo', async (req, res) => {
+  const src = 'public-' + String(req.headers['x-forwarded-for'] || req.ip || 'anon').split(',')[0].trim();
+  const probe = score({ token: 'demo', src, model: 'visitor', ts: Date.now() }, store.seenFor(src));
+  store.record(probe);
+  res.json({ ok: true, tripped: true, ring: probe.ringName, tier: probe.tier,
+    note: 'demo canary tripped — watch the live feed on the dashboard' });
+});
+
+// --- Proof: commit-and-reveal --------------------------------------------
+// The full list of commit hashes for the current generation (baits stay sealed).
+app.get('/api/commitment', (req, res) => res.json(decoys.commitment()));
+// The demo canary's preimage, so anyone can recompute its hash and verify it.
+app.get('/api/reveal/demo', (req, res) => {
+  const r = decoys.revealDemo();
+  if (!r) return res.status(404).json({ error: 'no demo canary in current generation' });
+  res.json(r);
+});
+
 // --- Dashboard + inspection ----------------------------------------------
 app.get('/api/state', (req, res) => {
+  const c = decoys.commitment();
   res.json(store.getState({
     decoys: decoys.activeDecoys().length,
     generation: decoys.generation(),
+    commitment: { gen: c.gen, count: c.count, root: c.root, committedAt: c.committedAt },
   }));
 });
 

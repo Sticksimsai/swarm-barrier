@@ -73,6 +73,7 @@ function getState(extra) {
       high: state.highAlerts,
       generation: extra.generation,
     },
+    commitment: extra.commitment || null,
     models,
     feed,
     timeline,

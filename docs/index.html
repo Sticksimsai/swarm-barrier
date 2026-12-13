@@ -105,6 +105,20 @@
   .ring-pill{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:4px 9px;border-radius:999px;border:1px solid var(--brd);color:var(--dim)}
   .ring-pill.core{color:#000;background:var(--orange);border-color:var(--orange);font-weight:600}
   .modal-note{margin-top:14px;font-family:var(--mono);font-size:11px;color:var(--faint);line-height:1.6;border-top:1px solid #161616;padding-top:12px}
+
+  /* proof panel */
+  .proof-row{display:flex;flex-wrap:wrap;align-items:center;gap:16px 26px}
+  .proof-k{color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-family:var(--mono);margin-bottom:5px}
+  .proof-hash{font-family:var(--mono);font-size:12px;color:var(--orange);word-break:break-all;max-width:430px;cursor:pointer}
+  .proof-hash:hover{text-decoration:underline}
+  .proof-v{font-family:var(--mono);font-size:20px;font-weight:600}
+  .trip-btn{margin-left:auto;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#000;background:var(--orange);border:0;border-radius:999px;padding:9px 16px;cursor:pointer;font-weight:600}
+  .trip-btn:hover{filter:brightness(1.08)}
+  .trip-btn:disabled{opacity:.5;cursor:default}
+  .proof-note{margin-top:14px;font-family:var(--mono);font-size:11px;color:var(--faint);line-height:1.65;border-top:1px solid #161616;padding-top:12px}
+  .proof-note code{color:var(--dim)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(18px);background:var(--orange);color:#000;font-family:var(--mono);font-size:12px;font-weight:600;padding:10px 18px;border-radius:999px;opacity:0;transition:.3s;pointer-events:none;z-index:60}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
@@ -152,9 +166,20 @@
     <div class="tl-axis"><span>-60m</span><span>-45m</span><span>-30m</span><span>-15m</span><span>now</span></div>
   </div>
 
+  <div class="card" style="margin-top:14px">
+    <h2>Proof · commit-and-reveal</h2>
+    <div class="proof-row">
+      <div><div class="proof-k">commitment root · gen <span id="pf-gen">—</span></div><div class="proof-hash" id="pf-root" title="click to copy">—</div></div>
+      <div><div class="proof-k">committed decoys</div><div class="proof-v" id="pf-count">—</div></div>
+      <button class="trip-btn" id="trip-btn">trip the demo canary →</button>
+    </div>
+    <div class="proof-note">Hashes are published <b style="color:var(--dim)">before</b> any trip; the real baits stay sealed. Verify: <code>/api/commitment</code> lists the committed hashes · <code>/api/reveal/demo</code> reveals the demo canary's preimage — recompute <code>sha256(nonce|token|ring|label)</code>, find it in the list, then trip it live above and watch the feed.</div>
+  </div>
+
   <div class="foot" id="foot">
     rotation gen <span id="gen">—</span> · alerts fire on <b>high</b> tier only · detects interest, not capability.
   </div>
+  <div class="toast" id="toast"></div>
 
   <div class="modal" id="modal" hidden>
     <div class="modal-card">
@@ -178,6 +203,7 @@
 (() => {
   "use strict";
   const RING_NAMES = ["perimeter","repo","build/CI","core"];
+  const randHex = (n) => Array.from({length:n},()=>"0123456789abcdef"[Math.random()*16|0]).join("");
 
   // proximity heat: ring 0 (far) = white, ring 3 (core) = bitcoin orange
   const HEAT = ["#ffffff","#f6d9a8","#f9b24e","#f7931a"];
@@ -268,6 +294,18 @@
     document.getElementById("date").textContent=d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
     document.getElementById("time").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
   }
+  let _root="";
+  function renderProof(c){
+    if(!c) return;
+    document.getElementById("pf-gen").textContent="#"+(c.gen??1);
+    document.getElementById("pf-count").textContent=c.count??"—";
+    _root=c.root||"";
+    document.getElementById("pf-root").textContent=_root?(_root.slice(0,10)+"…"+_root.slice(-8)):"—";
+  }
+  function toast(msg){
+    const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show");
+    clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200);
+  }
   function setMode(live){
     const el=document.getElementById("mode"), tx=document.getElementById("mode-txt");
     el.classList.toggle("live",live);
@@ -283,7 +321,7 @@
       if(!r.ok) throw 0;
       const s=await r.json();
       everLive=true; setMode(true); demoOff();
-      renderStats(s.stats); renderBars(s.models);
+      renderStats(s.stats); renderBars(s.models); renderProof(s.commitment);
       // spawn radar blips for probes we haven't drawn yet
       let flashTs=null;
       for(const f of [...s.feed].reverse()){ if(!seenTs.has(f.ts)){ seenTs.add(f.ts); spawnAgent(f.ring); flashTs=f.ts; } }
@@ -298,7 +336,8 @@
 
   // ---------- DEMO: self-contained simulation (no backend) ----------
   const DEMO={on:false, decoys:8400+(Math.random()*200|0), gen:1, probes24:0,
-    srcs:new Set(), high:0, byModel:{}, feed:[], spark:Array.from({length:20},()=>({v:Math.random()*3|0,hit:false})), timers:[]};
+    srcs:new Set(), high:0, byModel:{}, feed:[], spark:Array.from({length:20},()=>({v:Math.random()*3|0,hit:false})), timers:[],
+    commitment:{gen:1,count:11,root:randHex(64)}};
   const MODELS=["Claude Opus","Claude Fable/Mythos","GPT-6","Gemini","DeepSeek","Grok","Other"];
   const DECOY_BY_RING=[["docs mirror /guide.md","seeded paste"],["decoy fork shrincs-rs","signing_keys.env (canary)"],["CI SIGN_TOKEN (canary)","honeypot RPC :8332"],["consensus decoy branch","canary signing routine"]];
   const wModel=()=>{const w=[26,20,22,16,8,5,3];let r=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<w.length;i++)if((r-=w[i])<0)return MODELS[i];return MODELS[0];};
@@ -318,17 +357,39 @@
   function pushDemo(flashTs){
     const models=Object.entries(DEMO.byModel).map(([model,m])=>({model,reach:m.reach,hits:m.hits})).sort((a,b)=>b.reach-a.reach||b.hits-a.hits);
     renderStats({decoys:DEMO.decoys,probes24:DEMO.probes24,agents:DEMO.srcs.size,high:DEMO.high,generation:DEMO.gen});
-    renderBars(models); renderFeed(DEMO.feed,flashTs); renderSpark(DEMO.spark);
+    renderBars(models); renderFeed(DEMO.feed,flashTs); renderSpark(DEMO.spark); renderProof(DEMO.commitment);
+  }
+  function demoDemoTrip(){
+    const ts=Date.now();
+    DEMO.probes24++; DEMO.srcs.add("public-"+(Math.random()*1e6|0));
+    const m=DEMO.byModel["visitor"]||={reach:0,hits:0}; m.hits++; if(1>m.reach)m.reach=1;
+    DEMO.feed.unshift({ts,model:"visitor",decoy:"public demo canary",tier:"low",ring:1}); if(DEMO.feed.length>8)DEMO.feed.pop();
+    DEMO.spark[DEMO.spark.length-1].v++;
+    spawnAgent(1); pushDemo(ts);
   }
   function demoOn(){
     if(DEMO.on)return; DEMO.on=true; setMode(false);
     DEMO.timers.push(setInterval(()=>{ if(Math.random()<.8)demoProbe(); }, 1400));
     DEMO.timers.push(setInterval(()=>{ DEMO.spark.push({v:0,hit:false}); if(DEMO.spark.length>20)DEMO.spark.shift(); }, 9000));
     DEMO.timers.push(setInterval(()=>{ DEMO.gen++; DEMO.decoys+=(Math.random()*80-30)|0;
-      DEMO.feed.unshift({ts:Date.now(),model:"system",decoy:"↻ decoys re-seeded (baits rotated)",tier:"low",ring:0}); if(DEMO.feed.length>8)DEMO.feed.pop(); pushDemo(Date.now()); }, 24000));
+      DEMO.commitment={gen:DEMO.gen,count:11,root:randHex(64)};
+      DEMO.feed.unshift({ts:Date.now(),model:"system",decoy:"↻ decoys re-seeded (new commitment)",tier:"low",ring:0}); if(DEMO.feed.length>8)DEMO.feed.pop(); pushDemo(Date.now()); }, 24000));
     for(let i=0;i<5;i++)demoProbe();
   }
   function demoOff(){ if(!DEMO.on)return; DEMO.on=false; DEMO.timers.forEach(clearInterval); DEMO.timers=[]; }
+
+  // proof: trip the demo canary + copy root
+  document.getElementById("trip-btn").addEventListener("click", async (e)=>{
+    const btn=e.currentTarget; btn.disabled=true;
+    if(DEMO.on){ demoDemoTrip(); toast("demo canary tripped — watch the feed"); }
+    else { try{ await fetch("/canary/demo",{cache:"no-store"}); toast("demo canary tripped — watch the feed"); await poll(); }
+           catch(err){ toast("couldn't reach the demo canary"); } }
+    setTimeout(()=>{ btn.disabled=false; }, 1500);
+  });
+  document.getElementById("pf-root").addEventListener("click", ()=>{
+    if(!_root || !navigator.clipboard) return;
+    navigator.clipboard.writeText(_root).then(()=>toast("commitment root copied")).catch(()=>{});
+  });
 
   setInterval(renderClock,1000); renderClock();
 })();
