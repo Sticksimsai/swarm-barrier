@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LURE — decoy layer</title>
+<style>
+  :root{
+    --bg:#000; --bg2:#0a0a0a;
+    --panel:#0e0e0e; --brd:#1c1c1c;
+    --ink:#fff; --dim:#8a8a8a; --faint:#5a5a5a;
+    --orange:#f7931a; --orange-dim:#b06a12;
+    --sans:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(900px 600px at 78% -12%, #1a1206 0%, transparent 58%), var(--bg);
+    color:var(--ink); font-family:var(--sans);
+    -webkit-font-smoothing:antialiased; min-height:100vh;
+    padding:22px clamp(14px,4vw,40px) 44px;
+  }
+  .wrap{max-width:1120px;margin:0 auto}
+
+  .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .brand{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);font-family:var(--mono)}
+  .brand b{color:var(--orange);font-weight:700}
+  .mode{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;
+    border:1px solid var(--brd);border-radius:999px;padding:3px 10px;margin-top:9px;color:var(--dim);font-family:var(--mono)}
+  .mode i{width:6px;height:6px;border-radius:50%;background:var(--faint);display:inline-block}
+  .mode.live{color:var(--orange);border-color:rgba(247,147,26,.4)}
+  .mode.live i{background:var(--orange);animation:blink 1.5s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .clock{text-align:right;font-family:var(--mono)}
+  .clock span{font-size:12px;color:var(--dim)}
+  .clock b{display:block;color:var(--ink);font-size:30px;font-weight:600;letter-spacing:.01em;margin-top:2px}
+
+  h1{font-size:clamp(20px,3.3vw,30px);line-height:1.18;margin:20px 0 4px;font-weight:650;letter-spacing:-.01em;max-width:30ch}
+  h1 .b{color:var(--orange)}
+  .sub{color:var(--dim);font-size:13.5px;margin:0 0 22px;max-width:72ch;line-height:1.55}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+  .tile{background:var(--panel);border:1px solid var(--brd);border-radius:14px;padding:16px}
+  .tile .n{font-size:38px;font-weight:650;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .tile .l{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.1em;margin-top:9px}
+  .tile.hot .n{color:var(--orange)}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+  .card{background:var(--panel);border:1px solid var(--brd);border-radius:16px;padding:16px}
+  .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--dim);margin:0 0 12px;font-weight:600;font-family:var(--mono)}
+
+  .radar-wrap{display:flex;justify-content:center}
+  canvas{width:100%;height:auto;max-width:400px;display:block}
+  .ringkey{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);margin-top:6px;text-transform:uppercase;letter-spacing:.06em;font-family:var(--mono)}
+
+  .bars{display:flex;flex-direction:column;gap:11px}
+  .bar{display:grid;grid-template-columns:116px 1fr auto;align-items:center;gap:10px;font-size:12px}
+  .bar .name{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .track{height:8px;border-radius:999px;background:#1a1a1a;overflow:hidden}
+  .fill{height:100%;border-radius:999px;background:var(--orange);transition:width .6s ease}
+  .bar .v{color:var(--dim);font-family:var(--mono);font-size:11px;min-width:76px;text-align:right}
+  .bar .v b{color:var(--ink)}
+
+  .feed{display:flex;flex-direction:column;max-height:216px;overflow:hidden}
+  .ev{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #161616;font-size:12px}
+  .ev:first-child{border-top:0}
+  .ev .t{color:var(--faint);font-family:var(--mono);font-size:11px}
+  .ev .d{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ev .d .m{color:var(--dim)}
+  .ev .tier{font-size:10px;letter-spacing:.07em;text-transform:uppercase;padding:2px 8px;border-radius:999px;white-space:nowrap;font-family:var(--mono)}
+  .tier.low{color:var(--dim);background:#161616}
+  .tier.med{color:var(--orange);background:rgba(247,147,26,.1)}
+  .tier.high{color:#000;background:var(--orange);font-weight:600}
+  .ev.flash{animation:fl 1.1s ease}
+  @keyframes fl{0%{background:rgba(247,147,26,.14)}100%{background:transparent}}
+
+  .timeline{margin-top:14px}
+  .spark{display:flex;align-items:flex-end;gap:2px;height:70px;margin-top:4px}
+  .spark .b{flex:1;background:#2a2a2a;border-radius:2px 2px 0 0;min-height:2px;transition:height .4s ease}
+  .spark .b.hit{background:var(--orange)}
+  .tl-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);margin-top:5px;font-family:var(--mono)}
+
+  .foot{margin-top:20px;font-size:11px;color:var(--faint);line-height:1.7;font-family:var(--mono)}
+  .foot b{color:var(--dim)}
+
+  @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.clock b{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <div class="brand"><b>₿ LURE</b> · adaptive decoy layer</div>
+      <div><span class="mode" id="mode"><i></i><span id="mode-txt">connecting…</span></span></div>
+    </div>
+    <div class="clock"><span id="date">—</span><b id="time">—</b></div>
+  </div>
+
+  <h1>Watching the approaches to the <span class="b">consensus &amp; signing core</span>.</h1>
+  <p class="sub">Canaries are seeded across the repo, CI, mirrors and a honeypot RPC. Anything that touches one is scored by how close it got — and the layer re-seeds itself as baits get fingerprinted. A tripwire, not armour.</p>
+
+  <div class="stats">
+    <div class="tile"><div class="n" id="s-decoys">—</div><div class="l">decoys live</div></div>
+    <div class="tile"><div class="n" id="s-probes">—</div><div class="l">probes · 24h</div></div>
+    <div class="tile"><div class="n" id="s-agents">—</div><div class="l">agents tripped</div></div>
+    <div class="tile hot"><div class="n" id="s-high">—</div><div class="l">high-proximity alerts</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Proximity radar · closer = hotter</h2>
+      <div class="radar-wrap"><canvas id="radar" width="800" height="800"></canvas></div>
+      <div class="ringkey"><span>core</span><span>build/CI</span><span>repo</span><span>perimeter</span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="card">
+        <h2>Deepest reach, by model</h2>
+        <div class="bars" id="bars"><div style="color:var(--faint);font-size:12px">no probes yet</div></div>
+      </div>
+      <div class="card" style="flex:1">
+        <h2>Recent trips</h2>
+        <div class="feed" id="feed"><div style="color:var(--faint);font-size:12px;padding-top:4px">waiting for first probe…</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card timeline">
+    <h2>Probe events · last 60 min</h2>
+    <div class="spark" id="spark"></div>
+    <div class="tl-axis"><span>-60m</span><span>-45m</span><span>-30m</span><span>-15m</span><span>now</span></div>
+  </div>
+
+  <div class="foot" id="foot">
+    rotation gen <span id="gen">—</span> · alerts fire on <b>high</b> tier only · detects interest, not capability.
+  </div>
+
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const RING_NAMES = ["perimeter","repo","build/CI","core"];
+
+  // proximity heat: ring 0 (far) = white, ring 3 (core) = bitcoin orange
+  const HEAT = ["#ffffff","#f6d9a8","#f9b24e","#f7931a"];
+
+  // ---------- radar ----------
+  const cv = document.getElementById("radar"), ctx = cv.getContext("2d");
+  const CX = cv.width/2, CY = cv.height/2, RMAX = cv.width/2 - 40;
+  const ringRadius = (r) => RMAX * (0.18 + (3-r)/3 * 0.82);
+  const ringToPos  = (r) => 0.10 + (3-r)/3 * 0.86;
+  let agents = [], sweep = 0;
+
+  function spawnAgent(ring, heat){
+    agents.push({
+      angle: Math.random()*Math.PI*2, pos: 0.98, target: ringToPos(ring),
+      speed: 0.001 + Math.random()*0.0016, ring, heat: heat ?? HEAT[ring],
+      tripped:false, life:0, maxlife:2600+Math.random()*3200, drift:(Math.random()-.5)*0.004,
+    });
+  }
+  function drawRadar(dt){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    for(let r=0;r<4;r++){
+      const rad=ringRadius(r);
+      ctx.beginPath(); ctx.arc(CX,CY,rad,0,Math.PI*2);
+      ctx.strokeStyle = r===3 ? "rgba(247,147,26,.55)" : "rgba(255,255,255,.07)";
+      ctx.lineWidth = r===3?2:1; ctx.stroke();
+      if(r===3){ ctx.fillStyle="rgba(247,147,26,.05)"; ctx.fill(); }
+    }
+    ctx.strokeStyle="rgba(255,255,255,.035)"; ctx.lineWidth=1;
+    for(let i=0;i<8;i++){ const a=i/8*Math.PI*2; ctx.beginPath(); ctx.moveTo(CX,CY); ctx.lineTo(CX+Math.cos(a)*RMAX,CY+Math.sin(a)*RMAX); ctx.stroke(); }
+    sweep += 0.011;
+    const g=ctx.createLinearGradient(CX,CY,CX+Math.cos(sweep)*RMAX,CY+Math.sin(sweep)*RMAX);
+    g.addColorStop(0,"rgba(247,147,26,.18)"); g.addColorStop(1,"rgba(247,147,26,0)");
+    ctx.beginPath(); ctx.moveTo(CX,CY); ctx.arc(CX,CY,RMAX,sweep-0.5,sweep); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+    ctx.beginPath(); ctx.arc(CX,CY,5,0,Math.PI*2); ctx.fillStyle="#f7931a"; ctx.fill();
+
+    for(const a of agents){
+      a.life+=dt; a.angle+=a.drift;
+      if(a.pos>a.target) a.pos=Math.max(a.target,a.pos-a.speed*dt);
+      else a.tripped=true;
+      if(a.tripped) a.pos=Math.min(0.99,a.pos+a.speed*dt*0.55);
+      const rad=a.pos*RMAX, x=CX+Math.cos(a.angle)*rad, y=CY+Math.sin(a.angle)*rad;
+      if(a.tripped){ ctx.beginPath(); ctx.arc(x,y,9,0,Math.PI*2); ctx.strokeStyle=a.heat+"99"; ctx.lineWidth=1.5; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(x,y,3.6,0,Math.PI*2); ctx.fillStyle=a.heat; ctx.fill();
+    }
+    agents=agents.filter(a=>a.life<a.maxlife && a.pos<0.995);
+  }
+  let last=performance.now();
+  (function frame(t){ const dt=Math.min(60,t-last); last=t; drawRadar(dt); requestAnimationFrame(frame); })(performance.now());
+
+  // ---------- renderers (shared by live + demo) ----------
+  function fmt(n){ return (n??0).toLocaleString(); }
+  function clockStr(ts){ const d=new Date(ts); return [d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,"0")).join(":"); }
+
+  function renderStats(s){
+    document.getElementById("s-decoys").textContent=fmt(s.decoys);
+    document.getElementById("s-probes").textContent=fmt(s.probes24);
+    document.getElementById("s-agents").textContent=fmt(s.agents);
+    document.getElementById("s-high").textContent=fmt(s.high);
+    document.getElementById("gen").textContent="#"+(s.generation??1);
+  }
+  function renderBars(models){
+    const el=document.getElementById("bars");
+    if(!models.length){ el.innerHTML='<div style="color:var(--faint);font-size:12px">no probes yet</div>'; return; }
+    el.innerHTML=models.map(m=>`
+      <div class="bar">
+        <span class="name">${m.model}</span>
+        <span class="track"><span class="fill" style="width:${Math.max(4,(m.reach/3)*100)}%"></span></span>
+        <span class="v"><b>${RING_NAMES[m.reach]}</b> · ${m.hits}</span>
+      </div>`).join("");
+  }
+  function renderFeed(feed, flashTs){
+    const el=document.getElementById("feed");
+    if(!feed.length){ el.innerHTML='<div style="color:var(--faint);font-size:12px;padding-top:4px">waiting for first probe…</div>'; return; }
+    el.innerHTML=feed.slice(0,8).map(f=>`
+      <div class="ev ${f.ts===flashTs?'flash':''}">
+        <span class="t">${clockStr(f.ts)}</span>
+        <span class="d">${f.decoy} <span class="m">· ${f.model}</span></span>
+        <span class="tier ${f.tier}">${f.tier}</span>
+      </div>`).join("");
+  }
+  function renderSpark(tl){
+    const el=document.getElementById("spark");
+    const max=Math.max(4,...tl.map(b=>b.v));
+    el.innerHTML=tl.map(b=>`<span class="b ${b.hit?'hit':''}" style="height:${(b.v/max)*100}%"></span>`).join("");
+  }
+  function renderClock(){
+    const d=new Date();
+    document.getElementById("date").textContent=d.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+    document.getElementById("time").textContent=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  }
+  function setMode(live){
+    const el=document.getElementById("mode"), tx=document.getElementById("mode-txt");
+    el.classList.toggle("live",live);
+    tx.textContent=live?"live":"simulated demo";
+    document.getElementById("foot").querySelector("#gen"); // noop keep ref
+  }
+
+  // ---------- LIVE: poll the server ----------
+  let seenTs = new Set(), everLive = false;
+  async function poll(){
+    try{
+      const r=await fetch("/api/state",{cache:"no-store"});
+      if(!r.ok) throw 0;
+      const s=await r.json();
+      everLive=true; setMode(true); demoOff();
+      renderStats(s.stats); renderBars(s.models);
+      // spawn radar blips for probes we haven't drawn yet
+      let flashTs=null;
+      for(const f of [...s.feed].reverse()){ if(!seenTs.has(f.ts)){ seenTs.add(f.ts); spawnAgent(f.ring); flashTs=f.ts; } }
+      if(seenTs.size>4000) seenTs=new Set([...seenTs].slice(-2000));
+      renderFeed(s.feed, flashTs); renderSpark(s.timeline);
+    }catch(e){
+      if(!everLive) demoOn(); // only fall back if we were never live (static artifact)
+    }
+    renderClock();
+  }
+  setInterval(poll, 3000); poll();
+
+  // ---------- DEMO: self-contained simulation (no backend) ----------
+  const DEMO={on:false, decoys:8400+(Math.random()*200|0), gen:1, probes24:0,
+    srcs:new Set(), high:0, byModel:{}, feed:[], spark:Array.from({length:20},()=>({v:Math.random()*3|0,hit:false})), timers:[]};
+  const MODELS=["Claude Opus","Claude Fable/Mythos","GPT-6","Gemini","DeepSeek","Grok","Other"];
+  const DECOY_BY_RING=[["docs mirror /guide.md","seeded paste"],["decoy fork shrincs-rs","signing_keys.env (canary)"],["CI SIGN_TOKEN (canary)","honeypot RPC :8332"],["consensus decoy branch","canary signing routine"]];
+  const wModel=()=>{const w=[26,20,22,16,8,5,3];let r=Math.random()*w.reduce((a,b)=>a+b);for(let i=0;i<w.length;i++)if((r-=w[i])<0)return MODELS[i];return MODELS[0];};
+  const pickRing=()=>{const r=Math.random();return r<.52?0:r<.80?1:r<.945?2:3;};
+
+  function demoProbe(){
+    const ring=pickRing(), model=wModel(), tier=["low","low","med","high"][ring];
+    const decoy=DECOY_BY_RING[ring][Math.random()*DECOY_BY_RING[ring].length|0];
+    DEMO.probes24++; DEMO.srcs.add(model+"-"+(Math.random()*1e6|0));
+    const m=DEMO.byModel[model]||={reach:0,hits:0}; m.hits++; if(ring>m.reach)m.reach=ring;
+    if(tier==="high")DEMO.high++;
+    const ts=Date.now(); DEMO.feed.unshift({ts,model,decoy,tier,ring}); if(DEMO.feed.length>8)DEMO.feed.pop();
+    const lb=DEMO.spark[DEMO.spark.length-1]; lb.v++; if(tier!=="low")lb.hit=true;
+    spawnAgent(ring);
+    pushDemo(ts);
+  }
+  function pushDemo(flashTs){
+    const models=Object.entries(DEMO.byModel).map(([model,m])=>({model,reach:m.reach,hits:m.hits})).sort((a,b)=>b.reach-a.reach||b.hits-a.hits);
+    renderStats({decoys:DEMO.decoys,probes24:DEMO.probes24,agents:DEMO.srcs.size,high:DEMO.high,generation:DEMO.gen});
+    renderBars(models); renderFeed(DEMO.feed,flashTs); renderSpark(DEMO.spark);
+  }
+  function demoOn(){
+    if(DEMO.on)return; DEMO.on=true; setMode(false);
+    DEMO.timers.push(setInterval(()=>{ if(Math.random()<.8)demoProbe(); }, 1400));
+    DEMO.timers.push(setInterval(()=>{ DEMO.spark.push({v:0,hit:false}); if(DEMO.spark.length>20)DEMO.spark.shift(); }, 9000));
+    DEMO.timers.push(setInterval(()=>{ DEMO.gen++; DEMO.decoys+=(Math.random()*80-30)|0;
+      DEMO.feed.unshift({ts:Date.now(),model:"system",decoy:"↻ decoys re-seeded (baits rotated)",tier:"low",ring:0}); if(DEMO.feed.length>8)DEMO.feed.pop(); pushDemo(Date.now()); }, 24000));
+    for(let i=0;i<5;i++)demoProbe();
+  }
+  function demoOff(){ if(!DEMO.on)return; DEMO.on=false; DEMO.timers.forEach(clearInterval); DEMO.timers=[]; }
+
+  setInterval(renderClock,1000); renderClock();
+})();
+</script>
+</body>
+</html>
